@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Настройка утренних постов</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+            padding: 16px;
+        }
+        
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: var(--tg-theme-hint-color, #666666);
+        }
+        
+        .template-card {
+            background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .template-card.selected {
+            border: 2px solid var(--tg-theme-button-color, #3390ec);
+        }
+        
+        .template-card img {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+        
+        .template-card h3 {
+            font-size: 16px;
+            margin-bottom: 8px;
+        }
+        
+        .template-card p {
+            font-size: 14px;
+            color: var(--tg-theme-hint-color, #666666);
+        }
+        
+        .checkbox {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+            border: 2px solid var(--tg-theme-button-color, #3390ec);
+            border-radius: 6px;
+            margin-right: 12px;
+            vertical-align: middle;
+            position: relative;
+        }
+        
+        .checkbox.checked::after {
+            content: '✓';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--tg-theme-button-color, #3390ec);
+            font-weight: bold;
+        }
+        
+        .controls {
+            margin-top: 20px;
+            padding: 16px;
+            background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+            border-radius: 12px;
+        }
+        
+        .control-group {
+            margin-bottom: 16px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        
+        select, input[type="time"], input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--tg-theme-hint-color, #cccccc);
+            border-radius: 8px;
+            font-size: 16px;
+            background: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: var(--tg-theme-button-color, #3390ec);
+            color: var(--tg-theme-button-text-color, #ffffff);
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            margin-top: 12px;
+        }
+        
+        .order-controls {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        
+        .order-btn {
+            padding: 8px 16px;
+            background: var(--tg-theme-secondary-bg-color, #e0e0e0);
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌅 Настройка утренних постов</h1>
+        
+        <div id="templates-list">
+            <!-- Шаблоны будут загружены здесь -->
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label>Стиль постов</label>
+                <select id="style-type">
+                    <option value="mixed">🔄 Смешанный (разные стили)</option>
+                    <option value="greeting">☀️ Доброе утро</option>
+                    <option value="btc_analysis">📊 Разбор BTC за ночь</option>
+                    <option value="motivational">💪 Мотивационный</option>
+                    <option value="educational">📚 Образовательный</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label>Время публикации</label>
+                <input type="time" id="post-time" value="08:00">
+            </div>
+            
+            <div class="control-group">
+                <label>Пользовательское приветствие (опционально)</label>
+                <input type="text" id="custom-greeting" placeholder="Например: Всем продуктивного дня!">
+            </div>
+            
+            <button class="btn" onclick="saveSettings()">💾 Сохранить настройки</button>
+        </div>
+    </div>
+    
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+        
+        let selectedTemplates = [];
+        let templates = [
+            { id: 1, name: "Доброе утро", description: "Позитивное начало дня", image: "morn1.PNG" },
+            { id: 2, name: "BTC разбор", description: "Что случилось за ночь", image: "morn2.PNG" },
+            { id: 3, name: "Мотивация", description: "Вдохновляющий пост", image: "morn3.PNG" },
+            { id: 4, name: "Образование", description: "Полезный термин", image: "morn4.PNG" },
+            { id: 5, name: "История", description: "Короткий рассказ", image: "morn5.PNG" }
+        ];
+        
+        function renderTemplates() {
+            const container = document.getElementById('templates-list');
+            container.innerHTML = '';
+            
+            templates.forEach((template, index) => {
+                const card = document.createElement('div');
+                card.className = `template-card ${selectedTemplates.includes(template.id) ? 'selected' : ''}`;
+                card.onclick = () => toggleTemplate(template.id);
+                
+                card.innerHTML = `
+                    <img src="../morning/${template.image}" alt="${template.name}" onerror="this.style.display='none'">
+                    <div style="display: flex; align-items: center;">
+                        <span class="checkbox ${selectedTemplates.includes(template.id) ? 'checked' : ''}"></span>
+                        <div>
+                            <h3>${template.name}</h3>
+                            <p>${template.description}</p>
+                        </div>
+                    </div>
+                    ${selectedTemplates.length > 1 ? `
+                        <div class="order-controls">
+                            <button class="order-btn" onclick="moveTemplate(event, ${index}, -1)">↑ Выше</button>
+                            <button class="order-btn" onclick="moveTemplate(event, ${index}, 1)">↓ Ниже</button>
+                        </div>
+                    ` : ''}
+                `;
+                
+                container.appendChild(card);
+            });
+        }
+        
+        function toggleTemplate(id) {
+            const index = selectedTemplates.indexOf(id);
+            if (index > -1) {
+                selectedTemplates.splice(index, 1);
+            } else {
+                selectedTemplates.push(id);
+            }
+            renderTemplates();
+        }
+        
+        function moveTemplate(event, index, direction) {
+            event.stopPropagation();
+            if (direction === -1 && index > 0) {
+                [selectedTemplates[index], selectedTemplates[index - 1]] = 
+                [selectedTemplates[index - 1], selectedTemplates[index]];
+            } else if (direction === 1 && index < selectedTemplates.length - 1) {
+                [selectedTemplates[index], selectedTemplates[index + 1]] = 
+                [selectedTemplates[index + 1], selectedTemplates[index]];
+            }
+            renderTemplates();
+        }
+        
+        function saveSettings() {
+            const settings = {
+                selected_templates: selectedTemplates,
+                style_type: document.getElementById('style-type').value,
+                post_time: document.getElementById('post-time').value,
+                custom_greeting: document.getElementById('custom-greeting').value,
+                template_order: selectedTemplates
+            };
+            
+            // Отправка данных боту
+            tg.sendData(JSON.stringify(settings));
+            
+            // Показ уведомления
+            tg.showAlert('Настройки сохранены! ✅');
+            
+            // Закрытие Mini App
+            setTimeout(() => tg.close(), 1000);
+        }
+        
+        // Инициализация
+        renderTemplates();
+    </script>
+</body>
+</html>

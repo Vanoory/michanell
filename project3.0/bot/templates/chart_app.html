@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Настройка графиков</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+            padding: 16px;
+        }
+        
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            font-size: 24px;
+            margin-bottom: 20px;
+        }
+        
+        .preview-container {
+            background: #1A1A2E;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+        
+        .chart-preview {
+            width: 100%;
+            height: 300px;
+            background: linear-gradient(180deg, #1A1A2E 0%, #16213E 100%);
+            border-radius: 8px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .chart-candles {
+            display: flex;
+            align-items: flex-end;
+            gap: 4px;
+            height: 200px;
+        }
+        
+        .candle {
+            width: 12px;
+            position: relative;
+        }
+        
+        .candle-body {
+            position: absolute;
+            width: 100%;
+            border-radius: 2px;
+        }
+        
+        .candle-wick {
+            position: absolute;
+            width: 2px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: inherit;
+        }
+        
+        .candle.bullish .candle-body {
+            background: #00FF00;
+        }
+        
+        .candle.bearish .candle-body {
+            background: #FF0000;
+        }
+        
+        .control-section {
+            background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        
+        .control-section h3 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: var(--tg-theme-hint-color, #666666);
+        }
+        
+        .color-picker-group {
+            margin-bottom: 12px;
+        }
+        
+        .color-picker-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 14px;
+        }
+        
+        .color-input-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        input[type="color"] {
+            width: 50px;
+            height: 40px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            padding: 0;
+            background: none;
+        }
+        
+        input[type="text"] {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid var(--tg-theme-hint-color, #cccccc);
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            margin-top: 8px;
+        }
+        
+        .toggle-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--tg-theme-hint-color, #e0e0e0);
+        }
+        
+        .toggle-group:last-child {
+            border-bottom: none;
+        }
+        
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 28px;
+        }
+        
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: 0.3s;
+            border-radius: 28px;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+            background-color: var(--tg-theme-button-color, #3390ec);
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(22px);
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: var(--tg-theme-button-color, #3390ec);
+            color: var(--tg-theme-button-text-color, #ffffff);
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 500;
+            cursor: pointer;
+            margin-top: 12px;
+        }
+        
+        .zoom-display {
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Настройка графиков</h1>
+        
+        <div class="preview-container">
+            <div class="chart-preview" id="chart-preview">
+                <div class="chart-candles" id="chart-candles">
+                    <!-- Свечи будут сгенерированы JS -->
+                </div>
+            </div>
+        </div>
+        
+        <div class="control-section">
+            <h3>🕯️ Свечи</h3>
+            
+            <div class="color-picker-group">
+                <label>Цвет бычьих свечей</label>
+                <div class="color-input-wrapper">
+                    <input type="color" id="candle-bullish-color" value="#00FF00" onchange="updatePreview()">
+                    <input type="text" id="candle-bullish-text" value="#00FF00" onchange="syncColor('candle-bullish')">
+                </div>
+            </div>
+            
+            <div class="color-picker-group">
+                <label>Цвет медвежьих свечей</label>
+                <div class="color-input-wrapper">
+                    <input type="color" id="candle-bearish-color" value="#FF0000" onchange="updatePreview()">
+                    <input type="text" id="candle-bearish-text" value="#FF0000" onchange="syncColor('candle-bearish')">
+                </div>
+            </div>
+            
+            <div class="color-picker-group">
+                <label>Цвет фитилей</label>
+                <div class="color-input-wrapper">
+                    <input type="color" id="wick-color" value="#FFFFFF" onchange="updatePreview()">
+                    <input type="text" id="wick-text" value="#FFFFFF" onchange="syncColor('wick')">
+                </div>
+            </div>
+            
+            <div class="color-picker-group">
+                <label>Цвет обводки свечей</label>
+                <div class="color-input-wrapper">
+                    <input type="color" id="border-color" value="#000000" onchange="updatePreview()">
+                    <input type="text" id="border-text" value="#000000" onchange="syncColor('border')">
+                </div>
+            </div>
+        </div>
+        
+        <div class="control-section">
+            <h3>🎨 Фон и элементы</h3>
+            
+            <div class="color-picker-group">
+                <label>Цвет фона</label>
+                <div class="color-input-wrapper">
+                    <input type="color" id="bg-color" value="#1A1A2E" onchange="updatePreview()">
+                    <input type="text" id="bg-text" value="#1A1A2E" onchange="syncColor('bg')">
+                </div>
+            </div>
+            
+            <div class="color-picker-group">
+                <label>Цвет линий сетки</label>
+                <div class="color-input-wrapper">
+                    <input type="color" id="grid-color" value="#FFFFFF" onchange="updatePreview()">
+                    <input type="text" id="grid-text" value="#FFFFFF" onchange="syncColor('grid')">
+                </div>
+            </div>
+        </div>
+        
+        <div class="control-section">
+            <h3>📦 SMC Элементы</h3>
+            
+            <div class="color-picker-group">
+                <label>Order Blocks цвет</label>
+                <div class="color-input-wrapper">
+                    <input type="color" id="ob-color" value="#FFD700" onchange="updatePreview()">
+                    <input type="text" id="ob-text" value="#FFD700" onchange="syncColor('ob')">
+                </div>
+            </div>
+            
+            <div class="color-picker-group">
+                <label>Прозрачность Order Blocks</label>
+                <input type="range" id="ob-transparency" min="0" max="100" value="50" onchange="updatePreview()">
+            </div>
+            
+            <div class="color-picker-group">
+                <label>FVG цвет</label>
+                <div class="color-input-wrapper">
+                    <input type="color" id="fvg-color" value="#00BFFF" onchange="updatePreview()">
+                    <input type="text" id="fvg-text" value="#00BFFF" onchange="syncColor('fvg')">
+                </div>
+            </div>
+            
+            <div class="color-picker-group">
+                <label>Прозрачность FVG</label>
+                <input type="range" id="fvg-transparency" min="0" max="100" value="30" onchange="updatePreview()">
+            </div>
+            
+            <div class="color-picker-group">
+                <label>Свинги цвет</label>
+                <div class="color-input-wrapper">
+                    <input type="color" id="swing-color" value="#FF6B6B" onchange="updatePreview()">
+                    <input type="text" id="swing-text" value="#FF6B6B" onchange="syncColor('swing')">
+                </div>
+            </div>
+        </div>
+        
+        <div class="control-section">
+            <h3>⚙️ Дополнительные настройки</h3>
+            
+            <div class="toggle-group">
+                <span>Отображать текст на элементах</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="text-enabled" checked onchange="updatePreview()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            
+            <div class="toggle-group">
+                <span>Показывать сетку</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="grid-enabled" checked onchange="updatePreview()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            
+            <div class="toggle-group">
+                <span>Показывать объёмы</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="volume-enabled" checked onchange="updatePreview()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            
+            <div class="color-picker-group">
+                <label>Zoom графика</label>
+                <input type="range" id="zoom-level" min="50" max="200" value="100" onchange="updatePreview()">
+                <div class="zoom-display"><span id="zoom-value">100</span>%</div>
+            </div>
+        </div>
+        
+        <button class="btn" onclick="saveSettings()">💾 Сохранить настройки</button>
+    </div>
+    
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+        
+        function syncColor(type) {
+            const textInput = document.getElementById(`${type}-text`);
+            const colorInput = document.getElementById(`${type}-color`);
+            colorInput.value = textInput.value;
+            updatePreview();
+        }
+        
+        function generateCandles() {
+            const container = document.getElementById('chart-candles');
+            container.innerHTML = '';
+            
+            for (let i = 0; i < 20; i++) {
+                const candle = document.createElement('div');
+                candle.className = `candle ${Math.random() > 0.5 ? 'bullish' : 'bearish'}`;
+                
+                const height = Math.random() * 100 + 20;
+                const body = document.createElement('div');
+                body.className = 'candle-body';
+                body.style.height = `${height}px`;
+                body.style.bottom = `${Math.random() * 50}px`;
+                
+                const wick = document.createElement('div');
+                wick.className = 'candle-wick';
+                wick.style.height = `${height + 20}px`;
+                wick.style.bottom = `${parseInt(body.style.bottom) - 10}px`;
+                
+                candle.appendChild(wick);
+                candle.appendChild(body);
+                container.appendChild(candle);
+            }
+        }
+        
+        function updatePreview() {
+            const preview = document.getElementById('chart-preview');
+            const candles = document.querySelectorAll('.candle');
+            
+            // Фон
+            const bgColor = document.getElementById('bg-color').value;
+            document.getElementById('bg-text').value = bgColor;
+            preview.style.background = bgColor;
+            
+            // Свечи
+            const bullishColor = document.getElementById('candle-bullish-color').value;
+            const bearishColor = document.getElementById('candle-bearish-color').value;
+            const wickColor = document.getElementById('wick-color').value;
+            const borderColor = document.getElementById('border-color').value;
+            
+            document.getElementById('candle-bullish-text').value = bullishColor;
+            document.getElementById('candle-bearish-text').value = bearishColor;
+            document.getElementById('wick-text').value = wickColor;
+            document.getElementById('border-text').value = borderColor;
+            
+            candles.forEach(candle => {
+                const body = candle.querySelector('.candle-body');
+                const wick = candle.querySelector('.candle-wick');
+                
+                if (candle.classList.contains('bullish')) {
+                    body.style.background = bullishColor;
+                } else {
+                    body.style.background = bearishColor;
+                }
+                
+                wick.style.background = wickColor;
+                body.style.border = `1px solid ${borderColor}`;
+            });
+            
+            // Zoom
+            const zoom = document.getElementById('zoom-level').value;
+            document.getElementById('zoom-value').textContent = zoom;
+            container = document.getElementById('chart-candles');
+            container.style.transform = `scale(${zoom / 100})`;
+        }
+        
+        function saveSettings() {
+            const settings = {
+                candle_color: document.getElementById('candle-bullish-text').value,
+                candle_wick_color: document.getElementById('wick-text').value,
+                candle_border_color: document.getElementById('border-text').value,
+                background_color: document.getElementById('bg-text').value,
+                order_block_color: document.getElementById('ob-text').value,
+                fvg_color: document.getElementById('fvg-text').value,
+                swing_color: document.getElementById('swing-text').value,
+                text_element_enabled: document.getElementById('text-enabled').checked,
+                zoom_level: document.getElementById('zoom-level').value / 100,
+                transparency_order_block: document.getElementById('ob-transparency').value / 100,
+                transparency_fvg: document.getElementById('fvg-transparency').value / 100,
+                line_color: document.getElementById('grid-text').value,
+                grid_enabled: document.getElementById('grid-enabled').checked,
+                volume_enabled: document.getElementById('volume-enabled').checked
+            };
+            
+            tg.sendData(JSON.stringify(settings));
+            tg.showAlert('Настройки графиков сохранены! ✅');
+            setTimeout(() => tg.close(), 1000);
+        }
+        
+        // Инициализация
+        generateCandles();
+        updatePreview();
+    </script>
+</body>
+</html>
